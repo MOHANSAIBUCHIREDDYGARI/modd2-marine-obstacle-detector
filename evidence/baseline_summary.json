@@ -1,0 +1,27 @@
+{
+  "model": "COCO YOLO11n, boat class only, no fine-tuning",
+  "dataset": "MODD v2, raw left-camera frames",
+  "split": "B test, stride 4",
+  "test_frames": 720,
+  "frames_without_labeled_obstacles": 167,
+  "ground_truth_boxes": 824,
+  "predicted_boxes_at_conf_0.001": 13036,
+  "mAP50": 0.28105162822619356,
+  "mean_ms_per_frame_CPU": 74.81962469999688,
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+  "torch_threads": 1,
+  "ultralytics_version": "8.4.254",
+  "torch_version": "2.14.1+cu130",
+  "settings": {
+    "device": "cpu",
+    "imgsz": 480,
+    "rect": false,
+    "classes": [
+      8
+    ],
+    "conf": 0.001,
+    "iou": 0.45,
+    "max_det": 100,
+    "verbose": false
+  }
+}

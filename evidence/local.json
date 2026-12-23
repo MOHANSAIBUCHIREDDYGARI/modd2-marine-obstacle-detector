@@ -1,0 +1,38 @@
+{
+  "b": {
+    "model": "data/B.pt",
+    "frames": 720,
+    "objects": 824,
+    "AP50": 0.2562052349507125,
+    "mean_cpu_ms_per_frame": 149.00953361110143,
+    "threads": 1,
+    "machine": "Windows-10-10.0.26300-SP0"
+  },
+  "onnx": {
+    "model": "models/obstacle.onnx",
+    "frames": 720,
+    "objects": 824,
+    "AP50": 0.2562052349507125,
+    "mean_cpu_ms_per_frame": 111.24208305554173,
+    "threads": 1,
+    "machine": "Windows-10-10.0.26300-SP0"
+  },
+  "coco": {
+    "model": "data/yolo11n.pt",
+    "frames": 720,
+    "objects": 824,
+    "AP50": 0.28166253014776027,
+    "mean_cpu_ms_per_frame": 93.58042027776163,
+    "threads": 1,
+    "machine": "Windows-10-10.0.26300-SP0"
+  },
+  "a": {
+    "model": "data/A.pt",
+    "frames": 720,
+    "objects": 1589,
+    "AP50": 0.6934408173870219,
+    "mean_cpu_ms_per_frame": 95.92065972221789,
+    "threads": 1,
+    "machine": "Windows-10-10.0.26300-SP0"
+  }
+}

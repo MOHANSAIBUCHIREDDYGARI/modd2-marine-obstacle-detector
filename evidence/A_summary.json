@@ -1,0 +1,1 @@
+{"model": "Trained YOLO11n \u2014 Split A", "test_frames": 720, "labeled_obstacles": 1589, "mAP50": 0.6820450567168046, "mean_cpu_ms_per_frame": 74.08879894999924, "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz"}

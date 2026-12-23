@@ -1,43 +1,36 @@
-# CV-1 · Marine obstacle detector
+# CV-1 marine obstacle detector
 
-**Development checkpoint, 23 December 2026.** The official MODD v1 archive returned HTTP 503. No real footage or model scores are included. The Split B model, results, failure review and candidate walkthrough remain outstanding. The sample image and four-frame clip are self-generated FFmpeg test patterns for format checks.
+**Split B scored 25.62% mAP50 on held-out MODD2 source kope81-00.** The COCO boat baseline did better by 2.55 percentage points. This is an experimental detector. The brief specifies MODD v1. The original download failed with HTTP 503 during development. These experiments use MODD2 and acceptance of that substitution is unconfirmed.
 
-## Run the product
+## Run
 
-After training, place the exported Split B weights at `models/obstacle.onnx`. From the repository root run `docker compose up --build` and open http://localhost:8080. A fresh clone of this checkpoint serves the page and returns HTTP 503 from health until the checkpoint has been added. Before final submission, commit the trained ONNX or configure a pinned release download, then run `docker compose up` from a new clone on a CPU laptop. Docker was unavailable in the development environment.
+From this directory run **docker compose up** and open http://localhost:8080. The CPU model is included. Wait for readiness, then try the self-generated format checks.
 
-    curl http://localhost:8080/health
-    curl -F file=@samples/format-check.png 'http://localhost:8080/detect?confidence=0.25'
-    curl -F file=@samples/format-check.mp4 http://localhost:8080/detect/video
+    curl.exe http://localhost:8080/health
+    curl.exe -F file=@samples/format-check.png "http://localhost:8080/detect?confidence=0.25"
+    curl.exe -F file=@samples/format-check.mp4 http://localhost:8080/detect/video
 
-The page calls the gateway, which forwards uploads to FastAPI. Image JSON uses original-image pixel coordinates. Request `annotated=true` for boxes plus a base64 JPEG. Video JSON contains frame-indexed boxes and a base64 H.264 MP4. Output video uses mean source frame rate and omits audio. Both evaluation and API use the letterbox, score filter and NMS in detector.py.
+On Linux use curl. The page sends images and clips up to 20 seconds through nginx to FastAPI. Image boxes use original pixel coordinates. Add annotated=true for a base64 JPEG alongside boxes. Video JSON includes frame-indexed boxes and a silent base64 MP4. The slider sets the confidence cutoff.
 
-## Reproduce the experiment
-
-1. Use the [ViCoS MODD v1 page](https://www.vicos.si/resources/modd/) and extract the twelve annotated sequences outside Git. Install requirements.txt plus scipy, ultralytics (YOLO11), onnx and a compatible PyTorch build in a dedicated Python environment. Record resolved versions and the CPU model in the final report. The service image uses ONNX Runtime.
-2. Run `python prepare.py RAW --inspect`. Inspect the actual frame ordering, box representation and coordinate origin against the data author's annotation visualization. The converter currently accepts one struct per frame and numeric N-by-4 box matrices (also MATLAB cells of such matrices). Run `python prepare.py RAW --records VERIFIED_FIELD --coordinates VERIFIED_CONVENTION` once verified. If the real MAT layout differs, adapt the reader against actual samples. Review all 20 JPEGs in data/converted/label-review, including negatives. Record any mismatch before training.
-3. Run `python splits.py data/converted`. The same every-fourth-frame pool feeds both splits. A shuffles frames. B assigns eight whole sequences to training, two to validation and two to test. Inspect object counts across partitions. Freeze the relative manifests before training. Regenerate absolute text paths on each machine. Keep relative manifests in Git.
-4. Run `python train.py --device cpu` or use `--device 0` on a GPU. Both runs start from yolo11n.pt, seed 41, 480-pixel input, batch eight, up to 25 epochs. Validation selects the checkpoint. The smaller input reduces CPU cost but can lose small buoys. Commit resolved settings and training logs.
-5. Use the commands below and archive the JSON summaries. Warm-up precedes timing. AP50 uses one-to-one matching and 101 recall levels. Mean single-thread wall time includes resize, model, score filtering and NMS, excluding file decode, drawing and HTTP. Use identical hardware for all four runs. The COCO baseline keeps predicted boat class 8, so its label vocabulary excludes buoys.
-
-       python evaluate.py yolo11n.pt splits/B/test.txt --coco --output baseline.json
-       python evaluate.py runs/train/A/weights/best.pt splits/A/test.txt --output a.json
-       python evaluate.py runs/train/B/weights/best.pt splits/B/test.txt --output b.json
-       python evaluate.py models/obstacle.onnx splits/B/test.txt --output onnx.json
-
-Report the Split B result first to a customer. Compare A's adjacent-frame overlap with the held-out sequences in B. Quantify the observed gap and consider differences in obstacle size, count and conditions before attributing all of it to leakage.
+## CPU results on Intel Core i5-1335U
 
 | Model | Split | mAP50 | ms per frame (CPU) |
 |---|---|---:|---:|
-| Your model | B (whole sequences) | Pending | Pending |
-| COCO baseline, no training | B | Pending | Pending |
-| Your model | A (random frames) | Pending | Pending |
-| Your model, ONNX | B (whole sequences) | Pending | Pending |
+| Your model | B (whole sequences) | 0.2562 | 149.01 |
+| COCO baseline, no training | B | 0.2817 | 93.58 |
+| Your model | A (random frames) | 0.6934 | 95.92 |
+| Your model, ONNX | B (whole sequences) | 0.2562 | 111.24 |
 
-## Verification and authorship
+[Local results](evidence/local.json) use one inference thread, five warmups, 480-square letterboxing, scores from 0.001, NMS at 0.45 and up to 100 boxes. Timing includes preprocessing and postprocessing, excluding file decode and HTTP. Runs were sequential under variable laptop load. ONNX took 25% less time than PyTorch B in these runs with equal AP50. The original Xeon Colab run used Ultralytics prediction and COCO evaluation (B 0.2622, A 0.6820, baseline 0.2811). Local runs use the shared Pillow decoder pipeline and evaluate.py with one-to-one matching at IoU 0.50 and 101 recall levels. The two pipelines differ in preprocessing and scoring implementation.
 
-Run `python -m unittest discover -s tests -v` with FastAPI, httpx, Pillow and NumPy installed. Three tests passed covering partition integrity, AP50, duplicate suppression, original-coordinate mapping, health and malformed image handling. Separately, image and video requests passed using a temporary constant-output ONNX fixture. The fixture was discarded. These checks establish plumbing only.
+Both tests have 720 frames. A shares all five source recordings across partitions, so nearby frames can show nearly identical backgrounds and obstacles. B trains on kope67-00, kope71-01 and kope75-00, validates on kope82-00 and tests on kope81-00. A has 1,589 labeled obstacles versus 824 in B. The 43.72-point gap mixes scene familiarity and different test composition. Use B for a customer estimate, with the caveat that one held-out recording cannot establish reliability across harbours. COCO class 8 lacks a dedicated buoy category.
 
-AI disclosure for this checkpoint: OpenAI Codex researched the dataset link, wrote the project code, tests and notes, and executed the documented synthetic checks. Candidate review, decisions and experiments must be recorded separately. Third-party components include Ultralytics YOLO, ONNX Runtime, NumPy, SciPy, Pillow, FFmpeg, OpenCV, FastAPI and nginx. Cite Kristan et al., “Fast Image-Based Obstacle Detection From Unmanned Surface Vehicles,” IEEE Transactions on Cybernetics, DOI 10.1109/TCYB.2015.2412251.
+The annotation audit found two repeated boundary frame IDs. The manifests use 2,938 sampled frames per split (1,894 train, 324 validation, 720 test). See the 20 review notes, training arguments and epoch logs in evidence. YOLO11n used 480-pixel inputs, batch 8, seed 41 and patience 6 over at most 25 epochs. A ran 25 epochs and B ran 16. Smaller inputs reduce compute but can erase small targets.
 
-See REVIEW.md for evidence still needed before publication.
+## Failure analysis and verification
+
+At the default 0.25 cutoff, 190 of 351 predictions matched 824 labels on B (54.1% precision, 23.1% recall). In frame 00021904L the model finds the marker but misses the cruise ship. [Five annotated failures](evidence/failures/README.md) show the evidence and proposed tests. For each original frame, the live API returned exactly the same default boxes as the evaluator. A synthetic video frame also triggered a false alarm.
+
+Run python -m unittest discover -s tests -v. See [reproduction instructions](EXPERIMENT.md) and [scaling answers and walkthrough outline](REVIEW.md).
+
+AI disclosure - Codex assisted with code, tests, documentation, experiment recovery, local evaluation and failure analysis. The notebooks preserve the supplied Colab code with outputs and session metadata removed. Epoch logs and summaries are in evidence. Dependencies include Ultralytics YOLO, ONNX Runtime, FastAPI, nginx, Pillow, NumPy, SciPy, OpenCV and FFmpeg. The annotated excerpts use ViCoS MODD2, Bovcon et al., Stereo obstacle detection for unmanned surface vehicles by IMU-assisted semantic segmentation.

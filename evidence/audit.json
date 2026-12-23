@@ -1,0 +1,28 @@
+{
+  "archive_sha256": "6a4cabbb48c2f72a02889c07f49019d5c5cf2584d28f40804f0ebefe7edce4dc",
+  "sequences": 28,
+  "distinct_frame_ids": 11701,
+  "duplicate_source_frame_ids": [
+    [
+      "annotations_v2_redone/kope67-00-00061851-00062671/ground_truth/00062671L.mat",
+      "annotations_v2_redone/kope67-00-00062671-00063461/ground_truth/00062671L.mat"
+    ],
+    [
+      "annotations_v2_redone/kope71-01-00011520-00011800/ground_truth/00011800L.mat",
+      "annotations_v2_redone/kope71-01-00011800-00012000/ground_truth/00011800L.mat"
+    ]
+  ],
+  "empty_after_dedup": 2269,
+  "split_b_counts": {
+    "train": 7546,
+    "test": 2863,
+    "val": 1292
+  },
+  "split_b_groups": {
+    "kope67-00": "train",
+    "kope71-01": "train",
+    "kope75-00": "train",
+    "kope81-00": "test",
+    "kope82-00": "val"
+  }
+}
