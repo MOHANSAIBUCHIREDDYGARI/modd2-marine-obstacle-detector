@@ -1,23 +1,166 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marine obstacle detector</title>
-<style>body{font:17px system-ui;max-width:780px;margin:8vh auto;padding:0 1rem;color:#123743;background:#f4f8f8}h1{font:600 2.2rem Georgia}form{display:grid;gap:1rem;padding:1.5rem;background:white;border:1px solid #bcd1d3}button{background:#13565b;color:white;padding:.7rem;border:0;cursor:pointer}img,video{max-width:100%}pre{max-height:20rem;overflow:auto}label{display:block}</style>
-<h1>Marine obstacle detector</h1><form id="form"><label>Image or clip (up to 20 seconds) <input required type="file" accept="image/*,video/*" id="file"></label>
-<label>Confidence <input type="range" id="threshold" min=".01" max="1" step=".01" value=".25"> <output id="value">0.25</output></label>
-<button>Detect obstacles</button></form><p id="status" role="status"></p><div id="media"></div><pre id="boxes"></pre>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f8;color:#122d40;font:15px/1.5 "Segoe UI",sans-serif}
+header{background:#102d42;color:white}
+nav,main{width:min(1120px,93%);margin:auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav{height:66px;font-weight:650}
+.brand{display:flex;gap:12px;align-items:center;font-size:18px}
+#health{font-size:13px;color:#90efda}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1px;margin:28px 0 0}
+h2{font-size:18px;margin:0}
+p,small{color:#506777;margin:5px 0 15px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start;margin:22px 0}
+section{background:white;border:1px solid #dbe4e9;border-radius:18px;padding:22px;min-width:0;box-shadow:0 5px 18px #12374508}
+button,a,label,summary,input{cursor:pointer}
+button,a,.upload{font:inherit;font-weight:600;border-radius:10px;color:#006c67;background:#eef8f7;border:0;padding:9px 13px;text-decoration:none}
+button:hover,a:hover,.upload:hover{filter:brightness(.95)}
+button:disabled{opacity:.55;cursor:wait}
+.upload{display:block;width:100%;border:1px dashed #54a7a0;padding:16px;margin:15px 0;text-align:center}
+small{display:block;margin:3px 0;font-weight:400}
+.samples{display:grid;gap:8px;margin:10px 0 20px}
+.samples button{display:flex;align-items:center;gap:12px;text-align:left;padding:6px;background:white;color:inherit;border:2px solid transparent}
+.samples button[aria-pressed=true]{border-color:#00827a;background:#eefaf8}
+.samples img{width:78px;border-radius:6px;aspect-ratio:1.6;object-fit:cover}
+input[type=range]{width:100%;accent-color:#007a73;margin:14px 0 0}
+output{color:#006e67;font-weight:bold}
+#run{background:#00766e;color:white;width:100%;padding:13px;margin-top:14px}
+#media{background:#102d42;border-radius:12px;overflow:hidden;margin:14px 0}
+#media>*{display:block;width:100%;height:min(49vh,475px);object-fit:contain}
+#status{font-weight:650;overflow-wrap:anywhere}
+#hint{margin:6px 0 12px}
+#toggle,a{font-size:14px}
+pre{overflow:auto;max-height:230px;background:#eff4f6;padding:12px}
+details{margin-top:15px}
+footer{font-size:13px;color:#52697a;margin-bottom:30px}
+[hidden]{display:none!important}
+@media(max-width:800px){.grid{grid-template-columns:1fr}section{padding:16px}.samples{grid-template-columns:repeat(3,1fr)}.samples button{display:block;text-align:center;font-size:13px}.samples img{width:100%}#media>*{height:auto;max-height:50vh}.brand{font-size:15px}}
+</style>
+<header><nav><span class="brand"><svg width="35" height="35" viewBox="0 0 36 36" fill="none" stroke="#79efda" stroke-width="2.4"><path d="M5 21L18 5l13 16-13-5zM3 26q4 4 8 0t8 0t8 0t7 0M3 32q4 4 8 0t8 0t8 0t7 0"/></svg>Marine Vision</span><span id="health">Checking model…</span></nav></header>
+<main>
+<h1>Marine obstacle detector</h1>
+<p>Choose a sample or upload your own footage. Orange boxes show where the model sees possible obstacles.</p>
+<div class="grid">
+<section>
+<h2>1. Choose an image or video</h2>
+<button class="upload" id="upload">＋ Upload a file<small>Image or video up to 20 seconds</small></button>
+<input hidden id="file" type="file" accept="image/*,video/*">
+<strong>Or try a sample</strong>
+<div class="samples" id="samples"></div>
+<div class="row"><label for="threshold"><b>Minimum confidence</b></label><output id="value" for="threshold">25%</output></div>
+<input type="range" id="threshold" min="1" max="100" value="25">
+<small>Lower values show more possible obstacles. Higher values hide less certain detections.</small>
+<button id="run">Detect obstacles →</button>
+</section>
+<section id="preview">
+<div class="row"><h2>2. Review the result</h2><button hidden id="toggle">Show original</button></div>
+<div id="media"></div>
+<div id="status" role="status"></div>
+<p id="hint"></p>
+<div id="downloads" hidden>
+<div class="row"><a id="save">Download marked image</a><a id="json" download="detections.json">Download JSON</a></div>
+<details><summary>Box coordinates and scores</summary><small>Pixel coordinates start at the top left. Scores range from 0 to 1.</small><pre id="boxes"></pre></details>
+</div>
+</section>
+</div>
+<footer>Sample images from ViCoS MODD2, left camera. Experimental model · A missed detection can still be an obstacle. Do not use for navigation.</footer>
+</main>
 <script>
-const el=id=>document.getElementById(id);
-el('threshold').oninput=()=>el('value').value=el('threshold').value;
-el('form').onsubmit=async event=>{
- event.preventDefault(); const button=event.target.querySelector('button');button.disabled=true;
- el('media').replaceChildren();el('boxes').textContent='';el('status').textContent='Processing…';
+const el=id=>document.getElementById(id)
+const samples=[
+ ['00007008L.jpg','Harbour buoy','Look for the small dark buoy near the centre.'],
+ ['00021904L.jpg','Cruise ship','Compare the small marker with the ship behind it. The model can miss the entire ship.'],
+ ['00016152L.jpg','Bright horizon','Look left for the pale ship. Glare makes this a difficult scene.']
+]
+let selected, source, marked, clip, original, note, version=0, jsonUrl
+const slider=el('threshold')
+function display(raw){
+ original=raw
+ const view=document.createElement(clip?'video':'img')
+ view.src=raw?source:marked
+ if(clip) view.controls=true
+ else view.alt=raw?'Original image':'Detection result with predicted boxes'
+ el('media').replaceChildren(view)
+ el('toggle').textContent=raw?'Show detections':'Show original'
+}
+function reset(){
+ version++
+ el('downloads').hidden=el('toggle').hidden=true
+ el('run').disabled=false
+ el('status').textContent='Ready · '+(selected?.name||'Choose a file')
+ el('hint').textContent=note||'Select Detect obstacles to process your file.'
+ if(source)display(true)
+ if(jsonUrl)URL.revokeObjectURL(jsonUrl)
+}
+function select(file,index){
+ if(source)URL.revokeObjectURL(source)
+ selected=file
+ source=URL.createObjectURL(file)
+ clip=file.type.startsWith('video/')||/\.(mov|mp4|webm|avi|mkv)$/i.test(file.name)
+ note=samples[index]?.[2]
+ Array.from(el('samples').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+ reset()
+}
+async function run(){
+ if(!selected)return el('file').click()
+ reset()
+ const current=version
+ el('run').disabled=true
+ el('status').textContent=clip?'Processing video frames…':'Checking image…'
+ el('hint').textContent=''
  try{
- const file=el('file').files[0],clip=file.type.startsWith('video/'),data=new FormData();data.append('file',file);
- const response=await fetch((clip?'/detect/video?':'/detect?annotated=true&')+'confidence='+el('threshold').value,{method:'POST',body:data});
- if(!response.ok){const error=await response.text();throw Error(error.slice(0,300))}
- const result=await response.json(),view=document.createElement(clip?'video':'img');view.controls=true;view.alt='Detected obstacles';
- view.src=clip?'data:video/mp4;base64,'+result.video_mp4_base64:'data:image/jpeg;base64,'+result.image_jpeg_base64;
- el('media').append(view);el('boxes').textContent=JSON.stringify(clip?result.frames:result.boxes,null,2);
- el('status').textContent=clip?result.frames.length+' frames processed':result.boxes.length+' obstacles';
- }catch(error){el('status').textContent=error.message}finally{button.disabled=false}
-};
-</script></html>
+  const body=new FormData()
+  body.append('file',selected)
+  const response=await fetch((clip?'/detect/video?':'/detect?annotated=true&')+'confidence='+slider.value/100,{method:'POST',body})
+  const result=await response.json().catch(()=>null)
+  if(!response.ok||!result)throw Error(result?.detail||'Could not process this file. Try a smaller image or a shorter video.')
+  if(current!==version)return
+  const boxes=clip?result.frames:result.boxes
+  marked=clip?'data:video/mp4;base64,'+result.video_mp4_base64:'data:image/jpeg;base64,'+result.image_jpeg_base64
+  display(false)
+  const count=boxes.length
+  el('status').textContent=clip?boxes.filter(f=>f.boxes.length).length+' of '+count+' frames with detections':count?count+' possible obstacle'+(count===1?'':'s')+' · Highest score '+Math.round(Math.max(...boxes.map(b=>b.score))*100)+'%':'No detections at '+slider.value+'% confidence'
+  el('hint').textContent=note||'Check the original for missed obstacles. Adjust the slider and run again to compare.'
+  el('save').href=marked
+  el('save').download=clip?'marked.mp4':'marked.jpg'
+  el('save').textContent='Download marked '+(clip?'video':'image')
+  el('boxes').textContent=JSON.stringify(boxes,null,2)
+  jsonUrl=URL.createObjectURL(new Blob([el('boxes').textContent],{type:'application/json'}))
+  el('json').href=jsonUrl
+  el('downloads').hidden=el('toggle').hidden=false
+ }catch(e){if(current===version)el('status').textContent=e.message}
+ finally{if(current===version)el('run').disabled=false}
+}
+async function sample(i){
+ const current=++version
+ try{
+  const [name]=samples[i],res=await fetch(name)
+  if(!res.ok)throw Error('Sample unavailable. Try another image.')
+  const blob=await res.blob()
+  if(current!==version)return
+  select(new File([blob],name,{type:'image/jpeg'}),i)
+  await run()
+ }catch(e){if(current===version){el('status').textContent=e.message;el('run').disabled=false}}
+}
+samples.forEach(([name,title],i)=>{
+ const b=document.createElement('button'),img=new Image()
+ img.src=name
+ img.alt=''
+ b.append(img,title)
+ b.onclick=()=>sample(i)
+ el('samples').append(b)
+})
+el('toggle').onclick=()=>display(!original)
+el('upload').onclick=()=>el('file').click()
+el('file').onchange=e=>{if(e.target.files.length)select(e.target.files[0]);e.target.value=''}
+slider.oninput=()=>{el('value').textContent=slider.value+'%';reset();el('hint').textContent='Select Detect obstacles to apply the new confidence level.'}
+el('run').onclick=run
+fetch('/health').then(r=>r.json()).then(h=>{el('health').textContent=h.ready?'● Model ready':'Model unavailable'}).catch(()=>el('health').textContent='Service offline')
+sample(0)
+</script>
+</html>
