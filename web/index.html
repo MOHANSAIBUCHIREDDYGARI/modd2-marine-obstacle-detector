@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marine obstacle detector</title>
+<style>body{font:17px system-ui;max-width:780px;margin:8vh auto;padding:0 1rem;color:#123743;background:#f4f8f8}h1{font:600 2.2rem Georgia}form{display:grid;gap:1rem;padding:1.5rem;background:white;border:1px solid #bcd1d3}button{background:#13565b;color:white;padding:.7rem;border:0;cursor:pointer}img,video{max-width:100%}pre{max-height:20rem;overflow:auto}label{display:block}</style>
+<h1>Marine obstacle detector</h1><form id="form"><label>Image or clip (up to 20 seconds) <input required type="file" accept="image/*,video/*" id="file"></label>
+<label>Confidence <input type="range" id="threshold" min=".01" max="1" step=".01" value=".25"> <output id="value">0.25</output></label>
+<button>Detect obstacles</button></form><p id="status" role="status"></p><div id="media"></div><pre id="boxes"></pre>
+<script>
+const el=id=>document.getElementById(id);
+el('threshold').oninput=()=>el('value').value=el('threshold').value;
+el('form').onsubmit=async event=>{
+ event.preventDefault(); const button=event.target.querySelector('button');button.disabled=true;
+ el('media').replaceChildren();el('boxes').textContent='';el('status').textContent='Processing…';
+ try{
+ const file=el('file').files[0],clip=file.type.startsWith('video/'),data=new FormData();data.append('file',file);
+ const response=await fetch((clip?'/detect/video?':'/detect?annotated=true&')+'confidence='+el('threshold').value,{method:'POST',body:data});
+ if(!response.ok){const error=await response.text();throw Error(error.slice(0,300))}
+ const result=await response.json(),view=document.createElement(clip?'video':'img');view.controls=true;view.alt='Detected obstacles';
+ view.src=clip?'data:video/mp4;base64,'+result.video_mp4_base64:'data:image/jpeg;base64,'+result.image_jpeg_base64;
+ el('media').append(view);el('boxes').textContent=JSON.stringify(clip?result.frames:result.boxes,null,2);
+ el('status').textContent=clip?result.frames.length+' frames processed':result.boxes.length+' obstacles';
+ }catch(error){el('status').textContent=error.message}finally{button.disabled=false}
+};
+</script></html>

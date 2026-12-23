@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!app.py
+!detector.py
+!models/
+!models/obstacle.onnx
